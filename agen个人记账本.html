@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>记账本</title>
+  <title>AGEN记账本</title>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -241,7 +241,12 @@
       .main-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 680px) {
-      .app-shell { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+      /* 手机端把外壳钉满可见视口并锁住页面滚动：不用 100dvh/100vh 定高，
+         避免进入月明细时页面滚动带动浏览器工具栏收起、视口高度变化后
+         界面比屏幕短一截（返回月份列表后也不恢复）。内部列表各自滚动。 */
+      html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+      .app-shell { position: fixed; inset: 0; height: auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+      .month-list, #monthEmpty, .list-card .table-wrap { overscroll-behavior: contain; }
       .topbar { flex: none; }
       .container { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
       .hero { flex: none; }
@@ -392,6 +397,26 @@
       .filter-chip { padding: 4px 6px; font-size: 12px; }
       .toolbar select { height: 26px; padding: 0 6px; font-size: 13px; }
       .toolbar input { padding: 4px 7px; font-size: 13px; }
+      /* 月明细二级单个条目框与一级月份行相适应：由三行改两行——
+         第一行备注/日期/分类，第二行收支标签/金额/修改删除；
+         字号不大于一级菜单（月份名14/金额13/标签12），单框高度与一级月份行接近 */
+      .list-card tbody { gap: 5px; }
+      .list-card tbody tr {
+        grid-template-columns: minmax(0, 1fr) auto fit-content(30%);
+        grid-template-areas:
+          "note date category"
+          "type amount action";
+        column-gap: 6px; row-gap: 3px; padding: 5px 8px;
+      }
+      .list-card td { font-size: 12px; line-height: 1.35; }
+      .list-card td:nth-child(1) { font-size: 13px; }
+      .list-card td:nth-child(3) { font-size: 12px; }
+      .list-card td:nth-child(4) { min-height: 0; }
+      .list-card td:nth-child(4) strong { font-size: 14px; white-space: nowrap; }
+      .list-card td:nth-child(5) { font-size: 12px; }
+      .list-card .tag { padding: 2px 6px; font-size: 11px; }
+      .list-card td.action-cell { gap: 4px; }
+      .list-card td.action-cell > * { padding: 3px 2px; font-size: 11px; white-space: nowrap; }
     }
     /* 矮屏进入月度明细时收起录入卡片，把整块高度让给明细列表；点「修改」进入编辑状态时必须恢复录入卡片，否则表单被隐藏后无法编辑 */
     @media (max-width: 680px) and (max-height: 700px) {
@@ -408,7 +433,7 @@
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark">账</div>
-        <div><h1>记账本</h1><p>让每一笔收支都有迹可循</p></div>
+        <div><h1>AGEN记账本</h1><p>让每一笔收支都有迹可循</p></div>
       </div>
       <div class="project-tools">
         <select id="projectSelect" aria-label="选择项目"></select>
@@ -693,8 +718,8 @@
         formCard.classList.add('editing-card');
         window.clearTimeout(beginEditEntry.timer);
         beginEditEntry.timer = window.setTimeout(() => formCard.classList.remove('editing-card'), 1600);
-        try { formCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (error) { formCard.scrollIntoView(); }
-        setTimeout(() => { $('#entryAmount').focus(); $('#entryAmount').select(); }, 260);
+        if (window.innerWidth > 680) { try { formCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (error) { formCard.scrollIntoView(); } }
+        setTimeout(() => { try { $('#entryAmount').focus({ preventScroll: true }); } catch (error) { $('#entryAmount').focus(); } $('#entryAmount').select(); }, 260);
         showToast(`正在修改：${entry.date} ${entry.category}`);
       }
       window.ledgerEdit = beginEditEntry;
@@ -756,7 +781,7 @@
         if (!row) return;
         openMonth(row.dataset.month);
         showToast(`已进入 ${monthLabel(row.dataset.month)} 明细`);
-        try { $('.list-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (error) { $('.list-card').scrollIntoView(); }
+        if (window.innerWidth > 680) { try { $('.list-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (error) { $('.list-card').scrollIntoView(); } }
       });
       $('#backToMonthsBtn').addEventListener('click', () => { backToMonths(); showToast('已返回月份列表'); });
       $('#entryTableBody').addEventListener('click', (event) => {
