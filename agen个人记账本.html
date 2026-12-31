@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AGEN记账本</title>
+  <title>记账本</title>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -393,9 +393,11 @@
       .toolbar select { height: 26px; padding: 0 6px; font-size: 13px; }
       .toolbar input { padding: 4px 7px; font-size: 13px; }
     }
-    /* 矮屏进入月度明细时收起录入卡片，把整块高度让给明细列表（返回月份列表即恢复） */
+    /* 矮屏进入月度明细时收起录入卡片，把整块高度让给明细列表；点「修改」进入编辑状态时必须恢复录入卡片，否则表单被隐藏后无法编辑 */
     @media (max-width: 680px) and (max-height: 700px) {
-      .app-shell:has(#detailView:not([hidden])) .form-card { display: none; }
+      .app-shell:has(#detailView:not([hidden])):not(.is-editing-entry) .form-card { display: none; }
+      /* 编辑时把空间全部让给录入表单，避免明细卡片被挤成只剩一条缝 */
+      .app-shell.is-editing-entry .list-card { display: none; }
     }
     /* ===== 打印版：统一走顶栏「打印版 A4」按钮 ===== */
     @page { size: A4 portrait; margin: 12mm 10mm; }
@@ -406,7 +408,7 @@
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark">账</div>
-        <div><h1>拾光记账本</h1><p>让每一笔收支都有迹可循</p></div>
+        <div><h1>记账本</h1><p>让每一笔收支都有迹可循</p></div>
       </div>
       <div class="project-tools">
         <select id="projectSelect" aria-label="选择项目"></select>
@@ -637,6 +639,8 @@
       }
       function renderTable() {
         const isDetail = Boolean(selectedMonth);
+        // 编辑状态与样式联动：矮屏仅在“非编辑”的月度明细中收起录入卡片
+        $('.app-shell').classList.toggle('is-editing-entry', Boolean(editingEntryId));
         $('#monthView').hidden = isDetail;
         $('#detailView').hidden = !isDetail;
         if (!isDetail) { renderMonths(); return; }
@@ -658,12 +662,15 @@
       function closeProjectModal() { $('#projectModal').classList.remove('open'); }
       function resetEntryForm() {
         editingEntryId = null;
+        $('.app-shell').classList.remove('is-editing-entry');
         $('#entryFormTitle').textContent = '新增收支';
         $('#saveEntryBtn').textContent = '保存这笔记录';
         $('#cancelEditBtn').hidden = true;
         $('#entryForm').reset();
         $('#entryDate').value = today;
         updateCategoryOptions();
+        // 取消或保存修改后重绘明细，去掉行上的「修改中」标记
+        if (selectedMonth) renderTable();
       }
       function beginEditEntry(id) {
         const entry = getEntries().find((item) => item.id === id);
